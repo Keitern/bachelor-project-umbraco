@@ -217,31 +217,31 @@ button:disabled:hover {
   color: #ffb4b4;
 }
 
-/* Developer section, collapsed by default */
-.dev {
+/* "How to use" guide at the bottom, collapsed by default */
+.guide {
   margin-top: 24px;
-  font-size: 12px;
-  opacity: 0.8;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
-.secondary {
-  margin: 8px 0;
-  padding: 6px 10px;
-  border: none;
-  background: #e6e6e6;
-  color: var(--text-dark);
+.guide summary {
+  font-weight: 600;
   cursor: pointer;
 }
 
-.hint {
-  display: block;
-  margin: 8px 0 4px;
-  font-size: 12px;
+.guide ol,
+.guide ul {
+  margin: 8px 0;
+  padding-left: 20px;
 }
 
-#selection-html {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: Consolas, monospace;
-  font-size: 11px;
+.guide li {
+  margin-bottom: 6px;
+}
+
+.guide p {
+  margin: 12px 0 0;
+  font-weight: 600;
 }

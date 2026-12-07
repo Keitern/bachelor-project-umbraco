@@ -1,7 +1,7 @@
 /**
  * Responsible for all calls from the task pane to OUR backend (never to Umbraco directly).
  *
- * The backend runs on https://localhost:3001 (npm run dev:backend in the project root).
+ * The backend runs on https://localhost:3001 (npm run dev in the backend folder).
  * Every exported function here = one backend endpoint.
  *
  * @module

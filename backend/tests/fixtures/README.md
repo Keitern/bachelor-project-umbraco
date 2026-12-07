@@ -5,10 +5,19 @@ actually sends (not hand-written HTML).
 
 ## How to add one
 
-1. Start the add-in (`npm start` in `word-umbraco-connector/`) and the task pane.
-2. In Word, mark the text you want, then click **Show selection**.
-3. Click in the HTML box, press **Ctrl+A** and **Ctrl+C**.
-4. Save it here as a new `.html` file with a name that says what it contains.
+The task pane's "Show selection" developer tool was removed (replaced by a user guide).
+To see Word's HTML now, log it in the backend for a moment:
+
+1. In `backend/src/mapping/convertFields.ts`, add `console.log(field.html);` as the first line
+   inside `fields.map(...)`.
+2. Start the backend (`npm run dev` in `backend/`) and the add-in (`npm start` in
+   `word-umbraco-connector/`).
+3. In Word, mark the text you want, click **Fill Field** on any text field and save as draft.
+4. Copy the HTML from the backend's terminal and save it here as a new `.html` file with a name
+   that says what it contains.
+5. Remove the `console.log` again.
+
+(The old developer tool is still in the git history, commit `3e19ee0`, if you want it back.)
 
 ## Suggested fixtures
 

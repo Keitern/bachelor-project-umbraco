@@ -2,7 +2,7 @@
  * Responsible for starting the backend: sets up the server, routes and error handling.
  *
  * Starts the server (CORS for the Word add-in origin).
- * This is the entry point: `npm run dev:backend` runs this file.
+ * This is the entry point: `npm run dev` in the backend folder runs this file.
  *
  * @module
  */
@@ -81,7 +81,7 @@ export function errorHandler(
 
 /**
  * Starts the app over HTTPS on config.port.
- * Use: once, when this file is run with `npm run dev:backend` / `npm run start:backend`.
+ * Use: once, when this file is run with `npm run dev` / `npm start` (in the backend folder).
  *
  * HTTPS because the Word add-in runs on https://localhost:3000, and a browser blocks calls
  * from an HTTPS page to an HTTP backend. Async because loading the certificate takes a moment.

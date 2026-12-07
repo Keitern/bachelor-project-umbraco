@@ -5,7 +5,7 @@
  * @module
  */
 
-/* global document, HTMLElement, HTMLInputElement, HTMLButtonElement, HTMLTextAreaElement, Office */
+/* global document, HTMLElement, HTMLInputElement, HTMLButtonElement, Office */
 
 import {
   createContent,
@@ -355,21 +355,6 @@ export function goBack(): void {
   }
 }
 
-/**
- * Developer tool: shows Word's raw HTML of the selection, to collect test fixtures.
- * Use: the "Show selection" button in the collapsed developer section.
- */
-export async function showSelection(): Promise<void> {
-  const output = el<HTMLTextAreaElement>("selection-html");
-  output.value = "";
-  try {
-    const selection = await getSelectionHtml();
-    output.value = selection.text.trim() === "" ? "(nothing is marked)" : selection.html;
-  } catch (err) {
-    output.value = errorMessage(err);
-  }
-}
-
 // Runs once Word has loaded the add-in: shows the pane, connects the buttons, and starts step 1.
 Office.onReady((info) => {
   if (info.host !== Office.HostType.Word) {
@@ -388,7 +373,6 @@ Office.onReady((info) => {
   el("save-publish").onclick = () => {
     return save(true);
   };
-  el("show-selection").onclick = showSelection;
 
   showDocumentTypes();
 });

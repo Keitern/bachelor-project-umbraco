@@ -64,12 +64,26 @@
 
         <p id="status" class="status" role="status"></p>
 
-        <!-- For developers only: shows Word's raw HTML, used to collect test fixtures -->
-        <details class="dev">
-            <summary>Developer: show selection HTML</summary>
-            <button id="show-selection" type="button" class="secondary">Show selection</button>
-            <label for="selection-html" class="hint">Click inside, Ctrl+A, Ctrl+C to copy:</label>
-            <textarea id="selection-html" readonly rows="10" spellcheck="false"></textarea>
+        <!-- Short user guide, collapsed by default -->
+        <details class="guide">
+            <summary>How to use</summary>
+            <ol>
+                <li>Choose the <strong>document type</strong> of the page, e.g. Article.</li>
+                <li>Choose the <strong>page</strong> you want to fill, or <strong>+ Add new</strong> to create one.
+                    A new page needs a name.</li>
+                <li>In the Word document, <strong>mark the text</strong> that belongs in a field.</li>
+                <li>Click <strong>Fill Field</strong> on that field. The card shows "New: ..." &ndash; nothing is
+                    saved yet.</li>
+                <li>Click <strong>Save as draft</strong> to save without publishing, or
+                    <strong>Save &amp; Publish</strong> to make it visible on the website.</li>
+            </ol>
+            <p>Good to know:</p>
+            <ul>
+                <li>The field's current content is <strong>replaced</strong>, not added to.</li>
+                <li>Headings, bold, italic, lists and links are kept. Colours, fonts and sizes are not.</li>
+                <li>Greyed-out fields (e.g. images) can't be filled from text. Fill them in Umbraco.</li>
+                <li>The back arrow drops filled fields that haven't been saved.</li>
+            </ul>
         </details>
     </main>
 </body>
