@@ -65,37 +65,47 @@ export function buildCreateBody(input: CreateInput): CreateDocumentBody {
  * PUT empties every value we leave out (tested), so this starts from the node's current values
  * and only replaces (or adds) the ones the user filled.
  *
- * @param existing - The node as it is now (from client.getDocument).
+ * @param existingNode - The node as it is now (from client.getDocument).
  * @param newValues - The values the user filled (from convertFields).
- * @param name - New node name, or undefined to keep the current one.
+ * @param newName - New node name, or undefined to keep the current one.
  * @returns The PUT /document/{id} body with ALL values.
  */
 export function buildUpdateBody(
-  existing: DocumentResponse,
+  existingNode: DocumentResponse,
   newValues: DocumentValue[],
-  name?: string
+  newName?: string
 ): UpdateDocumentBody {
   // Same alias + culture + segment = the same value slot
-  const sameSlot = (a: DocumentValue, b: DocumentValue): boolean => {
-    return a.alias === b.alias && a.culture === b.culture && a.segment === b.segment;
+  const sameSlot = (firstValue: DocumentValue, secondValue: DocumentValue): boolean => {
+    return (
+      firstValue.alias === secondValue.alias &&
+      firstValue.culture === secondValue.culture &&
+      firstValue.segment === secondValue.segment
+    );
   };
 
-  // Current values, without editorAlias (Umbraco sends it, but does not accept it back)
-  const kept = existing.values
-    .map((v) => {
-      return { alias: v.alias, culture: v.culture, segment: v.segment, value: v.value };
+  // The page's current values that the user did NOT fill now, so they are sent back unchanged.
+  // Copied without editorAlias (Umbraco sends it, but does not accept it back).
+  const untouchedValues = existingNode.values
+    .map((existingValue) => {
+      return {
+        alias: existingValue.alias,
+        culture: existingValue.culture,
+        segment: existingValue.segment,
+        value: existingValue.value
+      };
     })
-    .filter((v) => {
-      return !newValues.some((n) => {
-        return sameSlot(v, n);
+    .filter((existingValue) => {
+      return !newValues.some((newValue) => {
+        return sameSlot(existingValue, newValue);
       });
     });
 
   return {
-    template: existing.template ?? null,
-    variants: existing.variants.map((v) => {
-      return { culture: v.culture, segment: v.segment, name: name ?? v.name };
+    template: existingNode.template ?? null,
+    variants: existingNode.variants.map((variant) => {
+      return { culture: variant.culture, segment: variant.segment, name: newName ?? variant.name };
     }),
-    values: [...kept, ...newValues]
+    values: [...untouchedValues, ...newValues]
   };
 }
