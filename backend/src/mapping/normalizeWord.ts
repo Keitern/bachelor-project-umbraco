@@ -13,21 +13,68 @@
 
 import * as cheerio from 'cheerio';
 import type { Cheerio, CheerioAPI } from 'cheerio';
-import type { Element } from 'domhandler';
+import type { ChildNode, Element } from 'domhandler';
 import sanitizeHtml from 'sanitize-html';
 
 /** A list marker that means "numbered list": 1. 2) a. b) iv. ... */
 const NUMBERED_MARKER = /^(\d+|[a-z]|[ivxlcdm]+)[.)]$/i;
 
 /**
+ * A list marker typed at the START of the text, followed by Word's padding of 2 or more spaces
+ * or &nbsp; (e.g. "1.&nbsp;&nbsp;&nbsp;&nbsp; Test"). Group 1 = the marker ("1.", "a)", "·", "-").
+ * The 2+ spaces keep normal text like "a) one item" from being mistaken for a marker.
+ * (In JavaScript, \s also matches &nbsp;.)
+ */
+const LEADING_MARKER = /^\s*((?:\d+|[a-z]|[ivxlcdm]+)[.)]|[•·o§▪\-–])\s{2,}/i;
+
+/**
+ * Finds a list marker written as plain text at the start of a list paragraph, removes it (and the
+ * padding after it) from the paragraph and returns it.
+ * Use: takeListMarker, when Word did not put the marker in its own span.
+ *
+ * The marker can be split over several text nodes (e.g. "1." in one span, the spaces in another),
+ * so the characters are removed from the paragraph's text nodes in order.
+ *
+ * @param paragraph - One <p class="MsoListParagraph..."> element. Its marker text is removed.
+ * @returns The marker, e.g. "1." or "·", or null if the text doesn't start with one.
+ */
+export function takeLeadingTextMarker(paragraph: Cheerio<Element>): string | null {
+  const match = LEADING_MARKER.exec(paragraph.text());
+  if (!match) {
+    return null;
+  }
+
+  let charactersToRemove = match[0].length;
+  const removeFromTextNodes = (nodes: ChildNode[]): void => {
+    for (const node of nodes) {
+      if (charactersToRemove === 0) {
+        return;
+      }
+      if ('data' in node) {
+        const removed = Math.min(charactersToRemove, node.data.length);
+        node.data = node.data.slice(removed);
+        charactersToRemove -= removed;
+      } else if ('children' in node) {
+        removeFromTextNodes(node.children);
+      }
+    }
+  };
+  removeFromTextNodes(paragraph.get(0)?.children ?? []);
+
+  return match[1];
+}
+
+/**
  * Finds the bullet/number Word typed in front of a list item, removes it from the paragraph and
  * returns it (e.g. "-", "·" or "1.").
  * Use: convertWordFormatting, for every Word list paragraph, to decide between <ul> and <ol>.
  *
- * Word writes the marker in one of two ways:
+ * Word writes the marker in one of three ways:
  *   filtered HTML (Word on Windows, seen in our fixtures):
  *     <span>1.<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;</span></span>
  *   older Word:  <span style="mso-list:Ignore">·</span>
+ *   plain text at the start, without a marker span (seen in a real document):
+ *     1.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Test 1   (handled by takeLeadingTextMarker)
  *
  * @param parsedHtml - The whole HTML, loaded by Cheerio (to search inside the paragraph).
  * @param paragraph - One <p class="MsoListParagraph..."> element. Its marker span is removed.
@@ -43,7 +90,8 @@ export function takeListMarker(parsedHtml: CheerioAPI, paragraph: Cheerio<Elemen
 
   const markerSpan = ignored.length > 0 ? ignored.first() : spacer.first().parent();
   if (markerSpan.length === 0 || markerSpan.is(paragraph)) {
-    return null;
+    // No marker span: the marker may be typed as plain text at the start instead
+    return takeLeadingTextMarker(paragraph);
   }
 
   const marker = markerSpan.text().replace(/ /g, ' ').trim();
