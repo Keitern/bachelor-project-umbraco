@@ -64,32 +64,99 @@ export async function send(method: HttpMethod, path: string, body?: unknown): Pr
  * Sends a request via send(), retries once on 401, throws on errors and returns the parsed JSON.
  * Use: every client function below calls this to talk to Umbraco.
  *
+ * Temporary failures (no answer at all, 408, 429, 5xx) are retried up to 3 times, waiting
+ * 0.5 s, 1 s and 2 s in between - but only for requests that are safe to send twice (see
+ * canRetry). Other errors (e.g. 400 validation, 404) are thrown right away: retrying won't help.
+ *
  * @typeParam finalType - The shape of the JSON Umbraco answers with, e.g. DocumentResponse.
  * @param method - HTTP method.
  * @param path - Path after apiBase, e.g. '/document/abc'.
  * @param body - Optional body, sent as JSON.
  * @returns The parsed JSON, or null when Umbraco answers with an empty body.
- * @throws {UmbracoApiError} If Umbraco answers with a non-2xx status (after the 401 retry).
+ * @throws {UmbracoApiError} If Umbraco answers with a non-2xx status (after the retries).
+ * @throws {TypeError} If Umbraco can't be reached at all (after the retries).
  */
 export async function request<finalType = unknown>(
   method: HttpMethod,
   path: string,
   body?: unknown
 ): Promise<finalType> {
-  let res = await send(method, path, body);
+  for (let attempt = 0; ; attempt++) {
+    const mayRetry = canRetry(method) && attempt < RETRY_DELAYS_MS.length;
+    let res: Response;
+    try {
+      res = await send(method, path, body);
 
-  if (res.status === 401) {
-    clearToken();
-    res = await send(method, path, body);
+      if (res.status === 401) {
+        clearToken();
+        res = await send(method, path, body);
+      }
+    } catch (err) {
+      // fetch throws a TypeError when there is no answer at all (Umbraco down, network hiccup)
+      if (err instanceof TypeError && mayRetry) {
+        await wait(RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      throw err;
+    }
+
+    const text = await res.text();
+
+    if (!res.ok && isTemporaryFailure(res.status) && mayRetry) {
+      await wait(RETRY_DELAYS_MS[attempt]);
+      continue;
+    }
+    if (!res.ok) {
+      throw new UmbracoApiError(res.status, `${method} ${path} -> ${res.status}`, text);
+    }
+
+    return (text ? JSON.parse(text) : null) as finalType;
   }
+}
 
-  const text = await res.text();
+/**
+ * How long to wait before each retry, in ms. Its length = the max number of retries (3).
+ * The wait grows each time, so a busy Umbraco gets time to recover.
+ */
+const RETRY_DELAYS_MS = [500, 1000, 2000];
 
-  if (!res.ok) {
-    throw new UmbracoApiError(res.status, `${method} ${path} -> ${res.status}`, text);
-  }
+/**
+ * Checks if an error status is probably temporary, so sending the request again may work.
+ * Use: request(), to decide whether to retry.
+ *
+ * @param status - Umbraco's HTTP status.
+ * @returns true for 408 (timeout), 429 (too many requests) and 5xx (server error).
+ *   false for other errors like 400 or 404: those fail the same way every time.
+ */
+export function isTemporaryFailure(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
 
-  return (text ? JSON.parse(text) : null) as finalType;
+/**
+ * Checks if a request is safe to send again.
+ * Use: request(), to decide whether to retry.
+ *
+ * POST (creating a node) is NOT retried: if Umbraco created the node but the answer got lost,
+ * sending it again could fail or create a duplicate. GET and PUT give the same result when sent
+ * twice (reading, saving all values, publishing), so they are safe to retry.
+ *
+ * @param method - The request's HTTP method.
+ * @returns true if the request may be sent again.
+ */
+export function canRetry(method: HttpMethod): boolean {
+  return method !== 'POST';
+}
+
+/**
+ * Waits a number of milliseconds.
+ * Use: request(), between retries.
+ *
+ * @param ms - How long to wait.
+ */
+export function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 // ─── Types (shapes from Swagger: /umbraco/openapi/index.html) ───────────────

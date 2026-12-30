@@ -130,17 +130,77 @@ describe('request (through the exported functions)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('on other errors: throws UmbracoApiError with status and responseText', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('boom', { status: 500 }));
+  it('on other errors (e.g. 400): throws UmbracoApiError with status and responseText, no retry', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('boom', { status: 400 }));
 
     const promise = updateDocument('doc-1', UPDATE_BODY);
 
     await expect(promise).rejects.toBeInstanceOf(UmbracoApiError);
     await expect(promise).rejects.toMatchObject({
       name: 'UmbracoApiError',
-      status: 500,
+      status: 400,
       responseText: 'boom'
     });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('request: retries temporary failures', () => {
+  // Fake timers, so the waits between retries (0.5 s, 1 s, 2 s) take no real time
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('retries a 503 and returns the answer when a later attempt works', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(new Response('', { status: 200 }));
+
+    const promise = publishDocument('doc-1');
+    await vi.runAllTimersAsync();
+
+    await expect(promise).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries when there is no answer at all (fetch throws), then works', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(jsonResponse({ id: 'doc-1' }));
+
+    const promise = getDocument('doc-1');
+    await vi.runAllTimersAsync();
+
+    await expect(promise).resolves.toEqual({ id: 'doc-1' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after 3 retries (4 attempts) and throws the last error', async () => {
+    fetchMock.mockImplementation(async () => {
+      return new Response('down', { status: 500 });
+    });
+
+    const promise = updateDocument('doc-1', UPDATE_BODY);
+    const assertion = expect(promise).rejects.toMatchObject({ status: 500, responseText: 'down' });
+    await vi.runAllTimersAsync();
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('does NOT retry POST (creating), so a node is never created twice', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('busy', { status: 503 }));
+
+    const promise = createDocument(CREATE_BODY);
+    const assertion = expect(promise).rejects.toMatchObject({ status: 503 });
+    await vi.runAllTimersAsync();
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
